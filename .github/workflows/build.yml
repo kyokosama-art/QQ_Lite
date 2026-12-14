@@ -44,20 +44,6 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Diagnose assets
-        if: always()
-        run: |
-          echo "=== app/src/main/assets ==="
-          ls -la app/src/main/assets || echo "MISSING src/main/assets"
-          echo "=== 内容 ==="
-          cat app/src/main/assets/xposed_init 2>/dev/null || echo "MISSING xposed_init"
-          echo "=== META-INF ==="
-          ls -la app/src/main/resources/META-INF 2>/dev/null || echo "MISSING META-INF"
-          echo "=== merged assets ==="
-          find app/build/intermediates -path "*assets*" -name "xposed_init" 2>/dev/null | head
-          echo "=== apk 内 assets ==="
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "assets/|META-INF/yukihookapi" || echo "NO assets in APK"
-
       - name: Verify Xposed entry in APK
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
