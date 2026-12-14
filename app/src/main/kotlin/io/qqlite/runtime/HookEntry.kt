@@ -20,12 +20,13 @@ object HookEntry : IYukiHookXposedInit {
                 .associateWith { kv.getBoolean(it.key, it.default) }
                 .filterValues { it }
                 .keys
+            val miuix = kv.getBoolean(Config.KEY_MIUIX, true)
             onAppLifecycle {
                 onCreate {
                     // 同步执行，保证 Hook 早于首页和消息推送；首次扫描会慢几秒
                     runCatching {
                         val found = TargetCache(this).resolveAll()
-                        installHooks(this.classLoader, found, enabled)
+                        installHooks(this.classLoader, found, enabled, miuix)
                     }.onFailure { YLog.error("初始化失败", it) }
                 }
             }

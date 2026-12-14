@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         fun mirror(key: String, value: Boolean) = prefs(Config.PREFS).edit { putBoolean(key, value) }
         Feature.entries.forEach { mirror(it.key, kv.decodeBool(it.key, it.default)) }
 
+        mirror(Config.KEY_MIUIX, kv.decodeBool(Config.KEY_MIUIX, true))
         setContent {
             var miuix by remember { mutableStateOf(kv.decodeBool(Config.KEY_MIUIX, true)) }
             // 状态提升到主题切换之外，两套界面共用
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
             }
             val status = if (YukiHookAPI.Status.isXposedModuleActive) "模块已激活"
                 else "模块未激活：请在 LSPosed 中启用并勾选 QQ"
-            val setStyle = { value: Boolean -> miuix = value; kv.encode(Config.KEY_MIUIX, value); Unit }
+            val setStyle = { value: Boolean -> miuix = value; kv.encode(Config.KEY_MIUIX, value); mirror(Config.KEY_MIUIX, value); Unit }
             val setFeature = { f: Feature, value: Boolean ->
                 states.getValue(f).value = value
                 kv.encode(f.key, value)

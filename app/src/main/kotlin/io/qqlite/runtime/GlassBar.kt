@@ -8,7 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 
-fun floatBar(bar: View, root: View, glass: Boolean) {
+fun floatBar(bar: View, root: View, glass: Boolean, miuix: Boolean) {
     val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams ?: return
     val dp = bar.resources.displayMetrics.density
     val side = (24 * dp).toInt()
@@ -18,10 +18,15 @@ fun floatBar(bar: View, root: View, glass: Boolean) {
 
     val dark = bar.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
+    val radius = (if (miuix) 28 else 16) * dp
+    // Material 3 风格在 Android 12+ 使用系统动态色着色
+    val tint = if (!miuix && Build.VERSION.SDK_INT >= 31) bar.context.getColor(
+        if (dark) android.R.color.system_accent2_800 else android.R.color.system_accent2_100
+    ) else if (dark) Color.rgb(30, 30, 32) else Color.rgb(250, 250, 252)
     val content = root.findViewById<View>(android.R.id.tabcontent)
-    bar.background = GlassDrawable(bar, content, dark, glass, 28 * dp)
+    bar.background = GlassDrawable(bar, content, tint, glass, radius)
     bar.outlineProvider = object : ViewOutlineProvider() {
-        override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, 28 * dp)
+        override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, radius)
     }
     bar.clipToOutline = true
     bar.elevation = 8 * dp
@@ -30,7 +35,7 @@ fun floatBar(bar: View, root: View, glass: Boolean) {
 
 private class GlassDrawable(
     private val host: View, private val content: View?,
-    private val dark: Boolean, private val glass: Boolean, private val radius: Float,
+    private val tint: Int, private val glass: Boolean, private val radius: Float,
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val node = if (glass && Build.VERSION.SDK_INT >= 31) RenderNode("qqlite_glass") else null
@@ -64,7 +69,7 @@ private class GlassDrawable(
         val alpha = if (!glass) 250 else if (blurred) 130 else 225
         paint.shader = null
         paint.style = Paint.Style.FILL
-        paint.color = if (dark) Color.argb(alpha, 30, 30, 32) else Color.argb(alpha, 250, 250, 252)
+        paint.color = Color.argb(alpha, Color.red(tint), Color.green(tint), Color.blue(tint))
         canvas.drawRoundRect(rect, radius, radius, paint)
         if (!glass) return
         paint.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
