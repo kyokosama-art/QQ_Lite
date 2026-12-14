@@ -1,0 +1,96 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      # KSP 在 assembleDebug 执行期间才写出 assets/xposed_init，晚于 AGP 的 assets 合并，
+      # 导致全新 checkout 时该文件不会进入 APK。预创建占位文件，KSP 会用相同内容覆盖。
+      - name: Prepare Xposed entry
+        run: |
+          mkdir -p app/src/main/assets
+          printf 'io.qqlite.runtime.HookEntry_YukiHookXposedInit' > app/src/main/assets/xposed_init
+
+      - name: Build debug
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Diagnose assets
+        if: always()
+        run: |
+          echo "=== app/src/main/assets ==="
+          ls -la app/src/main/assets || echo "MISSING src/main/assets"
+          echo "=== 内容 ==="
+          cat app/src/main/assets/xposed_init 2>/dev/null || echo "MISSING xposed_init"
+          echo "=== META-INF ==="
+          ls -la app/src/main/resources/META-INF 2>/dev/null || echo "MISSING META-INF"
+          echo "=== merged assets ==="
+          find app/build/intermediates -path "*assets*" -name "xposed_init" 2>/dev/null | head
+          echo "=== apk 内 assets ==="
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "assets/|META-INF/yukihookapi" || echo "NO assets in APK"
+
+      - name: Verify Xposed entry in APK
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          entry=$(unzip -p "$apk" assets/xposed_init)
+          echo "xposed_init = $entry"
+          test "$entry" = "io.qqlite.runtime.HookEntry_YukiHookXposedInit"
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          find app/build/outputs/apk -name "*.apk" -exec cp {} out/ \;
+          ls -lh out
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: qqlite-runtime-apk
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Upload build report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-report
+          path: |
+            **/build/reports/**
+            **/build/outputs/logs/**
+          if-no-files-found: ignore
+
+      - name: Attach APKs to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          generate_release_notes: true
