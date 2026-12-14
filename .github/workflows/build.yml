@@ -18,6 +18,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # 仓库使用 SHA-256 对象格式，需让 git 客户端匹配服务端算法
+      GIT_DEFAULT_HASH: sha256
     steps:
       - uses: actions/checkout@v4
         with:
